@@ -35,14 +35,18 @@ export function VacuumControl({ device }: Props) {
 
   const start = async () => {
     if (!eid) return
+    const prev = vacuumState
     setVacuumState('cleaning')
-    await call(() => vacuumStart(eid))
+    const ok = await call(() => vacuumStart(eid))
+    if (!ok) setVacuumState(prev)
   }
 
   const returnToBase = async () => {
     if (!eid) return
+    const prev = vacuumState
     setVacuumState('returning')
-    await call(() => vacuumReturnToBase(eid))
+    const ok = await call(() => vacuumReturnToBase(eid))
+    if (!ok) setVacuumState(prev)
   }
 
   const isCleaning = vacuumState === 'cleaning'

@@ -45,13 +45,16 @@ export interface GatewayRequest {
   session_id: string
 }
 
+export interface GatewayActionTaken {
+  domain: string
+  service: string
+  entity_id: string
+}
+
 export interface GatewayResponse {
   reply: string
-  action_taken?: {
-    domain: string
-    service: string
-    entity_id: string
-  }
+  /** Gateway returns an array of actions taken (may be empty). */
+  actions_taken?: GatewayActionTaken[]
   model_used?: string
   latency_ms?: number
   request_type?: string

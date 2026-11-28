@@ -19,16 +19,20 @@ export function ClimateControl({ device }: Props) {
 
   const toggle = async () => {
     if (!eid) return
+    const prev = isOn
     const next = !isOn
     setIsOn(next)
-    await call(() => next ? climateTurnOn(eid) : climateTurnOff(eid))
+    const ok = await call(() => next ? climateTurnOn(eid) : climateTurnOff(eid))
+    if (!ok) setIsOn(prev)
   }
 
   const adjust = async (delta: number) => {
     if (!eid) return
+    const prev = temp
     const next = Math.min(30, Math.max(16, temp + delta))
     setTemp(next)
-    await call(() => climateSetTemp(eid, next))
+    const ok = await call(() => climateSetTemp(eid, next))
+    if (!ok) setTemp(prev)
   }
 
   return (

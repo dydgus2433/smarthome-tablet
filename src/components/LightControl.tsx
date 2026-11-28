@@ -23,25 +23,29 @@ export function LightControl({ device }: Props) {
 
   const toggle = async () => {
     if (!eid) return
+    const prev = isOn
     const next = !isOn
     setIsOn(next)
-    if (isSwitch) {
-      await call(() => next ? switchOn(eid) : switchOff(eid))
-    } else {
-      await call(() => next ? lightOn(eid, device.supportsBrightness ? brightness : undefined) : lightOff(eid))
-    }
+    const ok = isSwitch
+      ? await call(() => next ? switchOn(eid) : switchOff(eid))
+      : await call(() => next ? lightOn(eid, device.supportsBrightness ? brightness : undefined) : lightOff(eid))
+    if (!ok) setIsOn(prev)
   }
 
   const changeBrightness = async (val: number) => {
     if (!eid) return
+    const prev = brightness
     setBrightness(val)
-    await call(() => lightOn(eid, val))
+    const ok = await call(() => lightOn(eid, val))
+    if (!ok) setBrightness(prev)
   }
 
   const changeColorTemp = async (val: number) => {
     if (!eid) return
+    const prev = colorTemp
     setColorTemp(val)
-    await call(() => lightSetColorTemp(eid, val))
+    const ok = await call(() => lightSetColorTemp(eid, val))
+    if (!ok) setColorTemp(prev)
   }
 
   const isSmartBulb = device.supportsBrightness || device.supportsColor

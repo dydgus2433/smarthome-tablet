@@ -17,9 +17,11 @@ export function SwitchControl({ device }: Props) {
 
   const toggle = async () => {
     if (!eid) return
+    const prev = isOn
     const next = !isOn
     setIsOn(next)
-    await call(() => next ? switchOn(eid) : switchOff(eid))
+    const ok = await call(() => next ? switchOn(eid) : switchOff(eid))
+    if (!ok) setIsOn(prev)
   }
 
   return (

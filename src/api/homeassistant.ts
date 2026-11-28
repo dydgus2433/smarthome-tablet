@@ -17,6 +17,15 @@ export async function getState(entity_id: string): Promise<HAState> {
   return res.json()
 }
 
+/** Bulk fetch of all HA states (prefer over per-entity getState). */
+export async function getAllStates(): Promise<HAState[]> {
+  const res = await fetch(`${HA_URL}/api/states`, {
+    headers: getGatewayAuthHeaders(),
+  })
+  if (!res.ok) throw new Error(`HA 상태 조회 오류: ${res.status}`)
+  return res.json()
+}
+
 export async function checkConnection(): Promise<boolean> {
   try {
     const res = await fetch(`${HA_URL}/api/states`, {
