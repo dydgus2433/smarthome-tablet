@@ -1,6 +1,11 @@
 import type { GatewayRequest, GatewayResponse } from '../types'
 
-const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL ?? 'http://localhost:3000'
+export const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL ?? 'http://localhost:3000'
+
+export function getGatewayAuthHeaders(): Record<string, string> {
+  const apiKey = import.meta.env.VITE_GATEWAY_API_KEY?.trim()
+  return apiKey ? { 'X-API-Key': apiKey } : {}
+}
 
 export async function sendCommand(message: string): Promise<GatewayResponse> {
   const body: GatewayRequest = {
@@ -10,7 +15,10 @@ export async function sendCommand(message: string): Promise<GatewayResponse> {
 
   const res = await fetch(`${GATEWAY_URL}/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...getGatewayAuthHeaders(),
+    },
     body: JSON.stringify(body),
   })
 

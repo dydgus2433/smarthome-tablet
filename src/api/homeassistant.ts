@@ -1,6 +1,7 @@
+import { GATEWAY_URL, getGatewayAuthHeaders } from './gateway'
+
 // HA 직접 호출 대신 gateway 프록시를 통해 CORS 우회
-const HA_URL = `${import.meta.env.VITE_GATEWAY_URL ?? 'http://localhost:3000'}/ha-proxy`
-const HA_TOKEN = ''  // gateway가 토큰 처리
+const HA_URL = `${GATEWAY_URL}/ha-proxy`
 
 export interface HAState {
   entity_id: string
@@ -10,7 +11,7 @@ export interface HAState {
 
 export async function getState(entity_id: string): Promise<HAState> {
   const res = await fetch(`${HA_URL}/api/states/${entity_id}`, {
-    headers: { Authorization: `Bearer ${HA_TOKEN}` },
+    headers: getGatewayAuthHeaders(),
   })
   if (!res.ok) throw new Error(`HA 상태 조회 오류: ${res.status}`)
   return res.json()
@@ -18,8 +19,8 @@ export async function getState(entity_id: string): Promise<HAState> {
 
 export async function checkConnection(): Promise<boolean> {
   try {
-    const res = await fetch(`${HA_URL}/api/`, {
-      headers: { Authorization: `Bearer ${HA_TOKEN}` },
+    const res = await fetch(`${HA_URL}/api/states`, {
+      headers: getGatewayAuthHeaders(),
       signal: AbortSignal.timeout(5000),
     })
     return res.ok
@@ -37,7 +38,7 @@ async function callService(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${HA_TOKEN}`,
+      ...getGatewayAuthHeaders(),
     },
     body: JSON.stringify(data),
   })
@@ -163,12 +164,7 @@ export function tvPlayPause(entity_id: string): Promise<void> {
 }
 
 export function tvWakeOnLan(): Promise<void> {
-  return fetch(
-    `${import.meta.env.VITE_GATEWAY_URL ?? 'http://localhost:3000'}/ha-proxy/api/services/wake_on_lan/send_magic_packet`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mac: 'a4:ce:da:66:d4:2e' }),
-    },
-  ).then(res => { if (!res.ok) throw new Error('WOL 실패') })
+  return callService('wake_on_lan', 'send_magic_packet', {
+    mac: 'a4:ce:da:66:d4:2e',
+  })
 }
