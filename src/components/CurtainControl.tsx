@@ -17,12 +17,14 @@ export function CurtainControl({ device }: Props) {
 
   const control = async (open: boolean) => {
     if (!eid) return
+    const prev = isOpen
     setIsOpen(open)
     const beid = device.booleanEntityId
-    await call(async () => {
+    const ok = await call(async () => {
       await (open ? coverClose(eid) : coverOpen(eid))
       if (beid) await (open ? inputBooleanTurnOn(beid) : inputBooleanTurnOff(beid))
     })
+    if (!ok) setIsOpen(prev)
   }
 
   return (

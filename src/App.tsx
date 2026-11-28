@@ -128,11 +128,12 @@ const ROOMS: Room[] = [
 
 export default function App() {
   const [activeRoom, setActiveRoom] = useState('living')
-  const { rooms, loading, refresh } = useHAStates(ROOMS)
+  const { rooms, loading, error, hasData, refresh } = useHAStates(ROOMS)
   const connected = useHAConnection()
 
   const lights = rooms.flatMap(r => r.devices).filter(d => d.type === 'light')
   const allLightsOn = lights.length > 0 && lights.every(d => d.isOn === true)
+  const showFatalError = Boolean(error) && !hasData
 
   return (
     <div className="h-screen bg-slate-900 text-white flex flex-col overflow-hidden">
@@ -160,13 +161,40 @@ export default function App() {
         </div>
       </header>
 
+      {error && hasData && (
+        <div className="px-6 py-2 bg-red-950/60 border-b border-red-900/50 flex items-center justify-between gap-3 shrink-0">
+          <p className="text-xs text-red-300 truncate">상태 새로고침 실패: {error}</p>
+          <button
+            onClick={refresh}
+            className="shrink-0 px-3 py-1 rounded-lg bg-red-900/50 text-xs text-red-200 hover:bg-red-800/50"
+          >
+            다시 시도
+          </button>
+        </div>
+      )}
+
       {/* 방 탭 + 기기 그리드 */}
       <main className="flex-1 p-6 overflow-hidden relative">
-        {loading ? (
+        {loading && !hasData ? (
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="flex flex-col items-center gap-3">
               <div className="w-8 h-8 border-2 border-slate-600 border-t-slate-300 rounded-full animate-spin" />
               <p className="text-sm text-slate-400">기기 상태 불러오는 중...</p>
+            </div>
+          </div>
+        ) : showFatalError ? (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="flex flex-col items-center gap-3 max-w-sm text-center px-4">
+              <p className="text-sm text-red-400">상태를 불러오지 못했습니다</p>
+              <p className="text-xs text-slate-500">{error}</p>
+              <p className="text-xs text-slate-500">기기가 꺼진 것처럼 보이지 않도록 상태를 표시하지 않습니다.</p>
+              <button
+                onClick={refresh}
+                className="mt-2 px-4 py-2 rounded-xl bg-slate-700 text-sm font-medium text-white
+                  hover:bg-slate-600 active:scale-95 transition-all"
+              >
+                다시 시도
+              </button>
             </div>
           </div>
         ) : (

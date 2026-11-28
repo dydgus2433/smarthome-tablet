@@ -69,7 +69,7 @@ smarthome-local-tablet/
 { "message": "거실 조명 꺼줘", "session_id": "tablet_ui" }
 
 // 응답
-{ "reply": "거실 조명을 껐습니다.", "action_taken": { ... } }
+{ "reply": "거실 조명을 껐습니다.", "actions_taken": [ { ... } ] }
 ```
 
 Gateway 주소는 `.env` 파일의 `VITE_GATEWAY_URL`로 관리.

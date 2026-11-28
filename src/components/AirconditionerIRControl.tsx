@@ -14,8 +14,8 @@ export function AirconditionerIRControl({ device }: Props) {
   const [expanded, setExpanded] = useState(false)
 
   const run = async (script: string, onSuccess?: () => void) => {
-    await call(() => scriptRun(script))
-    onSuccess?.()
+    const ok = await call(() => scriptRun(script))
+    if (ok) onSuccess?.()
   }
 
   const btnBase =

@@ -34,8 +34,8 @@ function SceneButton({
 }) {
   const { status, call } = useDirectControl()
   const run = async () => {
-    await call(() => scriptRun(scriptId))
-    onDone?.()
+    const ok = await call(() => scriptRun(scriptId))
+    if (ok) onDone?.()
   }
   return (
     <button onClick={run} disabled={status === 'loading'} className={btnClass(status)}>
@@ -55,12 +55,12 @@ function MovieModeButton({ onDone }: { onDone?: () => void }) {
   const TV_EID = 'media_player.lg_webos_tv_oled65a1sna'
 
   const run = async () => {
-    await call(async () => {
+    const ok = await call(async () => {
       await scriptRun('movie_mode')
       await new Promise(r => setTimeout(r, 11000))
       await tvSelectSource(TV_EID, app === 'netflix' ? 'Netflix' : 'Disney+')
     })
-    onDone?.()
+    if (ok) onDone?.()
   }
 
   const selectApp = (selected: MovieApp) => {
@@ -109,10 +109,12 @@ function ToggleLightsButton({ allOn, onDone }: { allOn: boolean; onDone?: () => 
 
   const run = async () => {
     const script = allOn ? 'all_lights_off' : 'all_lights_on'
-    await call(() => scriptRun(script))
-    setTimeout(() => {
-      onDone?.()
-    }, GLOBAL_LIGHT_REFRESH_DELAY_MS)
+    const ok = await call(() => scriptRun(script))
+    if (ok) {
+      setTimeout(() => {
+        onDone?.()
+      }, GLOBAL_LIGHT_REFRESH_DELAY_MS)
+    }
   }
 
   return (
