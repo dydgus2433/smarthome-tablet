@@ -29,6 +29,9 @@ function applyHAState(device: Device, state: string, attributes: Record<string, 
     const vacuumState = state === 'chargego' ? 'returning' : 'docked'
     return { ...device, vacuumState }
   }
+  if (device.type === 'ac_ir') {
+    return { ...device, isOn: state === 'on' }
+  }
   if (device.type === 'tv' || device.type === 'tv_ir') {
     const isOn = state !== 'off' && state !== 'unavailable'
     const rawVolume = attributes.volume_level as number | undefined

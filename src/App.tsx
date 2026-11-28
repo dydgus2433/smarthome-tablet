@@ -59,6 +59,7 @@ const ROOMS: Room[] = [
         name: '에어컨',
         type: 'ac_ir',
         isOn: false,
+        entity_id: 'input_boolean.ac_state',
       },
     ],
   },
