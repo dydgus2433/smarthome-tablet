@@ -131,6 +131,9 @@ export default function App() {
   const { rooms, loading, refresh } = useHAStates(ROOMS)
   const connected = useHAConnection()
 
+  const lights = rooms.flatMap(r => r.devices).filter(d => d.type === 'light')
+  const allLightsOn = lights.length > 0 && lights.every(d => d.isOn === true)
+
   return (
     <div className="h-screen bg-slate-900 text-white flex flex-col overflow-hidden">
       {/* 헤더 */}
@@ -176,7 +179,7 @@ export default function App() {
       </main>
 
       {/* 씬 버튼 — 하단 고정 */}
-      <SceneControl onSceneDone={refresh} />
+      <SceneControl onSceneDone={refresh} allLightsOn={allLightsOn} />
     </div>
   )
 }

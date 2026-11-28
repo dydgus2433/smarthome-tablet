@@ -4,11 +4,13 @@ import { scriptRun, tvSelectSource } from '../api/homeassistant'
 
 interface Props {
   onSceneDone?: () => void
+  allLightsOn: boolean
 }
 
 type MovieApp = 'disney' | 'netflix'
 
 const MOVIE_APP_KEY = 'smarthome_movie_app'
+const GLOBAL_LIGHT_REFRESH_DELAY_MS = 1200
 
 const btnClass = (status: string) =>
   `flex flex-col items-center gap-1.5 px-4 py-3 rounded-xl text-sm font-medium
@@ -102,15 +104,15 @@ function MovieModeButton({ onDone }: { onDone?: () => void }) {
   )
 }
 
-function ToggleLightsButton({ onDone }: { onDone?: () => void }) {
+function ToggleLightsButton({ allOn, onDone }: { allOn: boolean; onDone?: () => void }) {
   const { status, call } = useDirectControl()
-  const [allOn, setAllOn] = useState(false)
 
   const run = async () => {
     const script = allOn ? 'all_lights_off' : 'all_lights_on'
     await call(() => scriptRun(script))
-    setAllOn(prev => !prev)
-    onDone?.()
+    setTimeout(() => {
+      onDone?.()
+    }, GLOBAL_LIGHT_REFRESH_DELAY_MS)
   }
 
   return (
@@ -121,7 +123,7 @@ function ToggleLightsButton({ onDone }: { onDone?: () => void }) {
   )
 }
 
-export function SceneControl({ onSceneDone }: Props) {
+export function SceneControl({ onSceneDone, allLightsOn }: Props) {
   return (
     <div className="border-t border-slate-800 px-6 py-4 bg-slate-900">
       <p className="text-xs text-slate-500 uppercase tracking-wider mb-3">씬</p>
@@ -130,7 +132,7 @@ export function SceneControl({ onSceneDone }: Props) {
         <SceneButton icon="🌙" label="잘 자" scriptId="good_night_mode" onDone={onSceneDone} />
         <SceneButton icon="🚪" label="외출 모드" scriptId="away_mode" onDone={onSceneDone} />
         <MovieModeButton onDone={onSceneDone} />
-        <ToggleLightsButton onDone={onSceneDone} />
+        <ToggleLightsButton allOn={allLightsOn} onDone={onSceneDone} />
       </div>
     </div>
   )
