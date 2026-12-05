@@ -112,7 +112,12 @@ export function RadioPlayer() {
     async (station: RadioStation, opts?: { syncHa?: boolean }): Promise<boolean> => {
       setLoading(true)
       try {
-        const url = await fetchStreamUrl(station.channelCode)
+        let url: string
+        try {
+          url = await fetchStreamUrl(station.channelCode)
+        } catch {
+          return false
+        }
         const audio = audioRef.current
         if (!audio || !url) return false
 
@@ -129,7 +134,8 @@ export function RadioPlayer() {
             activeChannelCodeRef.current = station.channelCode
             return false
           }
-          throw err
+          // NotAllowed 외 play/네트워크 실패도 void 호출부에서 깨지지 않게 false만 반환
+          return false
         }
 
         setNeedsGesture(false)
@@ -155,21 +161,29 @@ export function RadioPlayer() {
           })()
         }, REFRESH_INTERVAL_MS)
 
-        if ('mediaSession' in navigator) {
-          navigator.mediaSession.metadata = new MediaMetadata({
-            title: station.name,
-            artist: station.desc,
-            album: 'KBS 라디오',
-          })
-          navigator.mediaSession.setActionHandler('pause', () => {
-            stopPlaybackRef.current({ syncHa: true })
-          })
-          navigator.mediaSession.setActionHandler('play', () => {
-            const id =
-              activeIdRef.current ?? pendingStationIdRef.current ?? station.id
-            const current = stationById(id)
-            if (current) void startPlaybackRef.current(current, { syncHa: true })
-          })
+        if (
+          'mediaSession' in navigator &&
+          typeof MediaMetadata !== 'undefined' &&
+          typeof navigator.mediaSession?.setActionHandler === 'function'
+        ) {
+          try {
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: station.name,
+              artist: station.desc,
+              album: 'KBS 라디오',
+            })
+            navigator.mediaSession.setActionHandler('pause', () => {
+              stopPlaybackRef.current({ syncHa: true })
+            })
+            navigator.mediaSession.setActionHandler('play', () => {
+              const id =
+                activeIdRef.current ?? pendingStationIdRef.current ?? station.id
+              const current = stationById(id)
+              if (current) void startPlaybackRef.current(current, { syncHa: true })
+            })
+          } catch {
+            // 미디어 세션 미지원/불완전 환경에서는 재생만 유지
+          }
         }
 
         if (opts?.syncHa !== false) {
@@ -224,10 +238,16 @@ export function RadioPlayer() {
 
         if (selfWriteRef.current !== null) {
           if (state === selfWriteRef.current) {
+            // 자기가 쓴 값이 HA에 반영됨 → 가드 해제, 원격 변경으로 재처리하지 않음
             selfWriteRef.current = null
             lastSeenHaRef.current = state
             return
           }
+          if (state === lastSeenHaRef.current) {
+            // 쓰기 반영 전 구상태 폴링 → 가드를 유지한 채 무시 (레이스 방지)
+            return
+          }
+          // HA가 다른 원격 값으로 바뀐 경우에만 가드 해제 후 반영
           selfWriteRef.current = null
         }
 

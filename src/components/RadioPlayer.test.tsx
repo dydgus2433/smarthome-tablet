@@ -85,6 +85,7 @@ describe('RadioPlayer HA remote', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    Reflect.deleteProperty(navigator, 'mediaSession')
     vi.restoreAllMocks()
   })
 
@@ -189,7 +190,7 @@ describe('RadioPlayer HA remote', () => {
     )
   })
 
-  it('미디어 세션 play 경로는 스트림 URL을 다시 요청한다', async () => {
+  it('미디어 세션 play는 URL을 재요청하고 pause는 HA off로 정지한다', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     mockAudioPlay()
     mockGetState.mockResolvedValue({
@@ -197,19 +198,144 @@ describe('RadioPlayer HA remote', () => {
       state: 'off',
       attributes: {},
     })
+
+    const handlers: Partial<Record<MediaSessionAction, MediaSessionActionHandler | null>> = {}
+    const setActionHandler = vi.fn(
+      (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+        handlers[action] = handler
+      },
+    )
+    Object.defineProperty(navigator, 'mediaSession', {
+      configurable: true,
+      value: {
+        metadata: null,
+        setActionHandler,
+        playbackState: 'none',
+      },
+    })
+    vi.stubGlobal(
+      'MediaMetadata',
+      class {
+        constructor(public init?: MediaMetadataInit) {}
+      },
+    )
+
     const fetchMock = vi.mocked(fetch)
+    render(<RadioPlayer />)
+    await waitFor(() => expect(mockGetState).toHaveBeenCalled())
+    await user.click(screen.getByText('KBS 1라디오'))
+    await waitFor(() => expect(setActionHandler).toHaveBeenCalled())
+    expect(handlers.play).toBeTypeOf('function')
+    expect(handlers.pause).toBeTypeOf('function')
+
+    const callsBefore = fetchMock.mock.calls.length
+    await act(async () => {
+      handlers.play?.({ action: 'play' } as MediaSessionActionDetails)
+    })
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore))
+
+    await act(async () => {
+      handlers.pause?.({ action: 'pause' } as MediaSessionActionDetails)
+    })
+    await waitFor(() =>
+      expect(mockInputSelectOption).toHaveBeenCalledWith(TABLET_RADIO_ENTITY, 'off'),
+    )
+  })
+
+  it('화면 숨김 시 폴링을 멈추고 다시 보이면 즉시 1회 읽는다', async () => {
+    mockAudioPlay()
+    let visibility: DocumentVisibilityState = 'visible'
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibility,
+    })
+    mockGetState.mockResolvedValue({
+      entity_id: TABLET_RADIO_ENTITY,
+      state: 'off',
+      attributes: {},
+    })
+
+    render(<RadioPlayer />)
+    await waitFor(() => expect(mockGetState).toHaveBeenCalledTimes(1))
+
+    visibility = 'hidden'
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RADIO_POLL_MS * 3)
+    })
+    expect(mockGetState).toHaveBeenCalledTimes(1)
+
+    visibility = 'visible'
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await waitFor(() => expect(mockGetState).toHaveBeenCalledTimes(2))
+  })
+
+  it('자기 쓰기 반영 전 구상태 폴링은 selfWrite 가드를 지우지 않는다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { play } = mockAudioPlay()
+    mockGetState.mockResolvedValue({
+      entity_id: TABLET_RADIO_ENTITY,
+      state: 'off',
+      attributes: {},
+    })
+
+    render(<RadioPlayer />)
+    await waitFor(() => expect(mockGetState).toHaveBeenCalled())
+    await user.click(screen.getByText('KBS 2FM'))
+    await waitFor(() => expect(mockInputSelectOption).toHaveBeenCalledWith(TABLET_RADIO_ENTITY, 'kbs2fm'))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    // 쓰기 직후 아직 HA는 off(구상태)를 돌려줌 → 가드 유지, 재처리 없음
+    mockGetState.mockResolvedValue({
+      entity_id: TABLET_RADIO_ENTITY,
+      state: 'off',
+      attributes: {},
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RADIO_POLL_MS)
+    })
+    await waitFor(() => expect(mockGetState.mock.calls.length).toBeGreaterThan(1))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    // 이후 원격이 off로 확정되면(가드가 유지된 채 lastSeen은 아직 off) 변화 없음
+    // kbs2fm으로 반영되면 자기 쓰기로 소비만 하고 재재생하지 않음
+    mockGetState.mockResolvedValue({
+      entity_id: TABLET_RADIO_ENTITY,
+      state: 'kbs2fm',
+      attributes: {},
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RADIO_POLL_MS)
+    })
+    await waitFor(() => expect(mockGetState.mock.calls.length).toBeGreaterThan(2))
+    expect(play).toHaveBeenCalledTimes(1)
+  })
+
+  it('audio.play 일반 실패는 Unhandled Rejection 없이 false로 끝난다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockAudioPlay(async () => {
+      throw new Error('network')
+    })
+    mockGetState.mockResolvedValue({
+      entity_id: TABLET_RADIO_ENTITY,
+      state: 'off',
+      attributes: {},
+    })
+
+    const rejection = vi.fn()
+    window.addEventListener('unhandledrejection', rejection)
 
     render(<RadioPlayer />)
     await waitFor(() => expect(mockGetState).toHaveBeenCalled())
     await user.click(screen.getByText('KBS 1라디오'))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await waitFor(() => expect(mockInputSelectOption).not.toHaveBeenCalled())
+    expect(rejection).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /라디오 켜기 \(탭\)/ })).not.toBeInTheDocument()
 
-    const callsBefore = fetchMock.mock.calls.length
-    const playHandler = vi.mocked(navigator.mediaSession?.setActionHandler)
-    // jsdom may not have mediaSession; simulate URL refresh path via second station click after stop
-    await user.click(screen.getByText('정지'))
-    await user.click(screen.getByText('KBS 1라디오'))
-    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore))
-    void playHandler
+    window.removeEventListener('unhandledrejection', rejection)
   })
 })
