@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { RoomTab } from './components/RoomTab'
 import { SceneControl } from './components/SceneControl'
+import { RadioPlayer } from './components/RadioPlayer'
 import { useHAStates } from './hooks/useHAStates'
 import { useHAConnection } from './hooks/useHAConnection'
 import { ButtonGuide } from './components/ButtonGuide'
@@ -205,6 +206,9 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* 라디오 — HA input_select.tablet_radio 원격 연동 */}
+      <RadioPlayer />
 
       {/* 씬 버튼 — 하단 고정 */}
       <SceneControl onSceneDone={refresh} allLightsOn={allLightsOn} />

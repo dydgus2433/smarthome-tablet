@@ -117,6 +117,11 @@ export function selectOption(entity_id: string, option: string): Promise<void> {
   return callService('select', 'select_option', { entity_id, option })
 }
 
+/** input_select.* (예: tablet_radio) 옵션 선택 */
+export function inputSelectOption(entity_id: string, option: string): Promise<void> {
+  return callService('input_select', 'select_option', { entity_id, option })
+}
+
 // 로봇 청소기 (ACE ARC 312: select.ace_arc_312_mode 제어)
 export function vacuumStart(entity_id: string): Promise<void> {
   return selectOption(entity_id, 'smart')
