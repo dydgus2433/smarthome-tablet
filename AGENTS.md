@@ -22,7 +22,7 @@
   - `useDirectControl.ts`: 직접 HA 제어 + 상태(`idle`→`loading`→`success`/`error`→2초 후 `idle`) 관리
   - `useDeviceControl.ts`: 자연어 명령 전송(`sendCommand`) + 상태(`idle→loading→success/error`) 관리
 - `src/components/`:
-  - 레이아웃/공통: `RoomTab.tsx`(방 탭 전환 + 기기 그리드), `DeviceCard.tsx`(기기 타입별 컴포넌트 라우팅), `StatusRing.tsx`(버튼 상태 피드백 `idle/loading/success/error`), `SceneControl.tsx`(하단 씬 버튼), `ButtonGuide.tsx`(리모컨 버튼 가이드 모달), `RadioPlayer.tsx`(KBS 라디오, 현재 `App.tsx` 미렌더)
+  - 레이아웃/공통: `RoomTab.tsx`(방 탭 전환 + 기기 그리드), `DeviceCard.tsx`(기기 타입별 컴포넌트 라우팅), `StatusRing.tsx`(버튼 상태 피드백 `idle/loading/success/error`), `SceneControl.tsx`(하단 씬 버튼), `ButtonGuide.tsx`(리모컨 버튼 가이드 모달), `RadioPlayer.tsx`(KBS 라디오; `input_select.tablet_radio`를 약 3초 폴링해 원격 play/stop, 화면 숨김 시 폴링 중지, 자동재생 차단 시 「▶ 라디오 켜기 (탭)」 안내)
   - 기기 제어: `LightControl.tsx`, `ClimateControl.tsx`, `CurtainControl.tsx`, `SwitchControl.tsx`, `VacuumControl.tsx`, `TVControl.tsx`, `AirconditionerIRControl.tsx`, `TVIRControl.tsx`
 - `src/test/setup.ts` · `src/**/*.test.{ts,tsx}`: Vitest 셋업 및 컴포넌트·훅 단위 테스트
 - 루트 설정: `package.json`, `vite.config.ts`(Vite+PWA+Vitest 설정), `tsconfig.json`, `tailwind.config.js`, `postcss.config.js`, `index.html`, `Dockerfile`, `.env.example`, `README.md`, `AGENTS.md`, `CLAUDE.md`
@@ -89,6 +89,7 @@
   - 로봇 청소기(`ACE ARC 312`)는 제어 시 `select.ace_arc_312_mode`(`smart`/`chargego`), 상태 표시는 `vacuum.ace_arc_312` 우선 후 `select` 폴백.
   - 에어컨 IR은 토글 중복 방지를 위해 `input_boolean.ac_state`와 HA 스크립트(`airconditioner_*`) 사용; TV 켜기는 `wake_on_lan`(`homeassistant.ts`에 MAC 하드코딩), 끄기는 `media_player/turn_off`. `AirconditionerIRControl`·`TVControl`은 props 변화 동기화 `useEffect`가 없음.
   - `SceneControl`의 영화 모드는 `movie_mode` 후 11초 대기 뒤 앱 전환, 전체 조명 토글은 1.2초 뒤 상태 재조회.
+  - 라디오(`RadioPlayer`): HA `input_select.tablet_radio`(`off`/`kbs1radio`/`kbs2fm`)를 약 3초 폴링. 값 **변화**에만 play/stop. 화면에서 조작하면 `input_select.select_option`으로 HA도 맞춤(자기 쓰기 무시). 자동재생이 막히면(`NotAllowedError` 또는 로드 시 이미 on) 「▶ 라디오 켜기 (탭)」 표시. 미디어 세션 `play`는 스트림 URL을 다시 받아 재생(토큰 5분).
 - **PWA 캐시 & SPA 라우팅**: Workbox 프리캐시(`autoUpdate`)와 `nginx` `try_files $uri $uri/ /index.html` 사용.
 
 ## 협업·배포 및 소통 규칙
